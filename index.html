@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Admin: Utility Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        :root {
+            --sidebar-bg: #1f2937; /* Dark Slate 800 */
+            --header-color: #312e81; /* Deep Indigo */
+            --loading-color: #10b981; /* Teal/Emerald for distinct loader */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7f9; /* Soft light gray background */
+            min-height: 100vh;
+            display: flex;
+        }
+        .container-card {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e2e8f0;
+        }
+        .header {
+            color: var(--header-color);
+            border-color: #e0e7ff;
+        }
+
+        /* --- Sidebar Styling --- */
+        .sidebar {
+            width: 280px;
+            background-color: var(--sidebar-bg);
+            color: #f8fafc;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+            position: fixed;
+            height: 100%;
+            overflow-y: auto;
+        }
+        .sidebar-menu-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .sidebar-menu-item:hover {
+            background-color: #334155; /* Slate 700 */
+        }
+        .sidebar-menu-item.active {
+            background-color: #4f46e5; /* Active Indigo */
+            box-shadow: inset 3px 0 0 #10b981; /* Green border highlight */
+        }
+
+        /* --- Main Content Area --- */
+        .main-content {
+            margin-left: 280px; /* Offset for fixed sidebar */
+            padding: 2rem;
+            flex-grow: 1;
+        }
+
+        /* --- Global Loading and JSON Explorer Specific Styles --- */
+        .copy-button { transition: all 0.2s; white-space: nowrap; }
+        
+        /* Button Spinner (Inside button) */
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3); border-radius: 50%; border-top-color: #fff;
+            width: 1.25rem; height: 1.25rem; -webkit-animation: spin 1s linear infinite; animation: spin 1s linear infinite;
+            display: inline-block; vertical-align: middle; margin-right: 0.5rem;
+        }
+        
+        /* Page Loader (When switching views) */
+        .loader {
+            border-top-color: var(--loading-color); /* Emerald (Phần xoay) */
+            border-left-color: var(--loading-color); /* Tạo hiệu ứng phần tư vòng tròn */
+            border: 5px solid #e0e7ff; /* Light border */
+            border-radius: 50%;
+            height: 3.5rem; 
+            width: 3.5rem; 
+            /* Sử dụng keyframes mới để tạo cảm giác mượt mà và sinh động */
+            animation: custom-spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes custom-spin { 
+            0% { transform: rotate(0deg); border-width: 5px; }
+            50% { transform: rotate(180deg); border-width: 8px; } /* Phồng ra giữa chừng */
+            100% { transform: rotate(360deg); border-width: 5px; }
+        }
+        
+        @keyframes spin { /* Keyframe cho spinner nhỏ bên trong nút */
+            to { transform: rotate(360deg); }
+        }
+
+
+        /* Tree View Styling */
+        .tree-container { font-size: 0.95rem; line-height: 1.6; padding: 10px; background-color: #f8fafc; }
+        .tree-node-label { padding: 3px 0; display: flex; align-items: center; border-radius: 4px; user-select: none; cursor: pointer; }
+        .tree-node-label:hover { background-color: #e0e7ff; }
+        .tree-node-label.active { background-color: #4f46e5; color: white; padding-left: 5px; }
+        .tree-icon { cursor: pointer; font-weight: bold; display: inline-block; width: 1.2em; text-align: center; margin-right: 4px; color: #10b981; }
+        .tree-node-label.active .tree-icon { color: white; }
+        .tree-children { margin-left: 20px; border-left: 1px dashed #cbd5e1; padding-left: 5px; }
+        .type-hint { font-weight: normal; font-size: 0.75em; color: #94a3b8; margin-left: 8px; }
+        .tree-node-label.active .type-hint { color: #bfdbfe; }
+        .key-name { font-weight: 600; color: #374151; }
+        .tree-node-label.active .key-name { color: white; }
+        .json-value { background-color: #1e293b; color: #f0fdf4; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2); }
+    </style>
+</head>
+<body>
+
+    <!-- SIDEBAR (Menu Tiện Ích) -->
+    <div class="sidebar flex flex-col">
+        <div class="p-4 text-2xl font-bold border-b border-gray-700 text-indigo-400">
+            Utility Hub
+        </div>
+        <nav class="flex-grow p-4 space-y-2">
+            <div data-page="json-explorer" class="sidebar-menu-item active rounded-lg flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zm-3.818 5.761L14.828 7.33a1 1 0 011.414 1.414L10.707 14.46a1 1 0 01-.39.242l-4 1a1 1 0 01-1.242-1.242l1-4a1 1 0 01.242-.39l3.864-3.864z" />
+                </svg>
+                JSON Explorer (Tree View)
+            </div>
+            <div data-page="json-converter" class="sidebar-menu-item rounded-lg flex items-center opacity-50 cursor-not-allowed">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm-7-8a7 7 0 1114 0 7 7 0 01-14 0zm7-5a1 1 0 00-1 1v2h-2a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                </svg>
+                Tool 2: JSON Converter (Tương lai)
+            </div>
+        </nav>
+        <div class="p-4 text-xs text-gray-400 border-t border-gray-700">
+            Powered by Gemini AI
+        </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+        <div id="app" class="max-w-4xl mx-auto container-card rounded-xl p-6 bg-white min-h-screen">
+            <!-- Content will be rendered here -->
+        </div>
+    </div>
+
+    <script>
+        // GLOBAL STATE
+        window.rootObject = null;
+        let currentPage = 'json-explorer'; // Default page
+
+        // DOM Elements (Only need references that are outside the dynamically rendered content for initial setup)
+        const appContainer = document.getElementById('app');
+
+        // --- JSON EXPLORER UTILITY CODE (Đã Rút Gọn) ---
+        
+        const clean_data_object = {
+            "Code": 200, "Message": { "Message": "Thành công", "ExMessage": null }, "Data": { "Packages": [ { "PackageCategory": "FPT Camera Only", "PackageName": "FPT Camera Play 4", "PackageId": 21381, "PackageGroupId": 1, "PackageGroupType": 2, "PackageGroupTypeName": "Combo khác", "PackageIndex": 1, "Total": 805000, "ExtraFee": 165000, "ProductFee": 400000, "PriceService": 240000, "EstimatedPricePerMonth": 106666, "ServiceListName": "FPT Camera Only", "SubServiceListName": "3D/6T, TK theo thiết bị/0T", "ProductListName": "FPT Camera Play 4:1", "Title": { "Title1": "Combo", "Title2": "Khác", "Title3": null }, "Services": [ { "ServiceId": 3, "SubServiceTypeId": 11, "SubServiceId": 31129, "SubServiceName": "3D", "MonthUsed": 6, "PrePaid": 6, "Price": 240000, "PriceService": 240000, "ExtraFee": 0 }, { "ServiceId": 3, "SubServiceTypeId": 13, "SubServiceId": 131, "SubServiceName": "TK theo thiết bị", "MonthUsed": 0, "PrePaid": 0, "Price": 0, "PriceService": 0, "ExtraFee": 165000 } ], "Products": [ { "ServiceId": 3, "SubServiceTypeId": 10, "SubServiceId": 32406, "Qty": 1, "SubServiceName": "FPT Camera Play 4", "DeployTypeId": 0, "DeployTypeName": "Không triển khai", "Price": 400000 } ] }, { "PackageCategory": "FPT Camera Only", "PackageName": "FPT Camera IQ 4S", "PackageId": 21384, "PackageGroupId": 1, "PackageGroupType": 2, "PackageGroupTypeName": "Combo khác", "PackageIndex": 2, "Total": 805000, "ExtraFee": 165000, "ProductFee": 400000, "PriceService": 240000, "EstimatedPricePerMonth": 106666, "ServiceListName": "FPT Camera Only", "SubServiceListName": "3D/6T, TK theo thiết bị/0T", "ProductListName": "FPT Camera IQ 4S:1", "Title": { "Title1": "Combo", "Title2": "Khác", "Title3": null }, "Services": [ { "ServiceId": 3, "SubServiceTypeId": 11, "SubServiceId": 31129, "SubServiceName": "3D", "MonthUsed": 6, "PrePaid": 6, "Price": 240000, "PriceService": 240000, "ExtraFee": 0 }, { "ServiceId": 3, "SubServiceTypeId": 13, "SubServiceId": 131, "SubServiceName": "TK theo thiết bị", "MonthUsed": 0, "PrePaid": 0, "Price": 0, "PriceService": 0, "ExtraFee": 165000 } ], "Products": [ { "ServiceId": 3, "SubServiceTypeId": 10, "SubServiceId": 32416, "Qty": 1, "SubServiceName": "FPT Camera IQ 4S", "DeployTypeId": 0, "DeployTypeName": "Không triển khai", "Price": 400000 } ] }, { "PackageCategory": "FPT Camera Only", "PackageName": "Combo Camera", "PackageId": 21380, "PackageGroupId": 1, "PackageGroupType": 2, "PackageGroupTypeName": "Combo khác", "PackageIndex": 3, "Total": 1430000, "ExtraFee": 330000, "ProductFee": 800000, "PriceService": 300000, "EstimatedPricePerMonth": 183333, "ServiceListName": "FPT Camera Only", "SubServiceListName": "3D/6T, TK theo thiết bị/0T", "ProductListName": "FPT Camera IQ 4S:2", "Title": { "Title1": "Combo", "Title2": "Khác", "Title3": null }, "Services": [ { "ServiceId": 3, "SubServiceTypeId": 11, "SubServiceId": 31129, "SubServiceName": "3D", "MonthUsed": 6, "PrePaid": 6, "Price": 150000, "PriceService": 150000, "ExtraFee": 0 }, { "ServiceId": 3, "SubServiceTypeId": 13, "SubServiceId": 131, "SubServiceName": "TK theo thiết bị", "MonthUsed": 0, "PrePaid": 0, "Price": 0, "PriceService": 0, "ExtraFee": 165000 } ], "Products": [ { "ServiceId": 3, "SubServiceTypeId": 10, "SubServiceId": 32416, "Qty": 2, "SubServiceName": "FPT Camera IQ 4S", "DeployTypeId": 0, "DeployTypeName": "Không triển khai", "Price": 400000 } ] }, { "PackageCategory": "FPT Camera Only", "PackageName": "Combo Camera", "PackageId": 21385, "PackageGroupId": 1, "PackageGroupType": 2, "PackageGroupTypeName": "Combo khác", "PackageIndex": 4, "Total": 1430000, "ExtraFee": 330000, "ProductFee": 800000, "PriceService": 300000, "EstimatedPricePerMonth": 183333, "ServiceListName": "FPT Camera Only", "SubServiceListName": "3D/6T, TK theo thiết bị/0T", "ProductListName": "FPT Camera Play 4:2", "Title": { "Title1": "Combo", "Title2": "Khác", "Title3": null }, "Services": [ { "ServiceId": 3, "SubServiceTypeId": 11, "SubServiceId": 31129, "SubServiceName": "3D", "MonthUsed": 6, "PrePaid": 6, "Price": 150000, "PriceService": 150000, "ExtraFee": 0 }, { "ServiceId": 3, "SubServiceTypeId": 13, "SubServiceId": 131, "SubServiceName": "TK theo thiết bị", "MonthUsed": 0, "PrePaid": 0, "Price": 0, "PriceService": 0, "ExtraFee": 165000 } ], "Products": [ { "ServiceId": 3, "SubServiceTypeId": 10, "SubServiceId": 32406, "Qty": 2, "SubServiceName": "FPT Camera Play 4", "DeployTypeId": 0, "DeployTypeName": "Không triển khai", "Price": 400000 } ] }, { "PackageCategory": "FPT Camera Only", "PackageName": "Combo Camera", "PackageId": 21376, "PackageGroupId": 1, "PackageGroupType": 2, "PackageGroupTypeName": "Combo khác", "PackageIndex": 5, "Total": 1794999, "ExtraFee": 495000, "ProductFee": 999999, "PriceService": 300000, "EstimatedPricePerMonth": 216666, "ServiceListName": "FPT Camera Only", "SubServiceListName": "3D/6T, TK theo thiết bị/0T", "ProductListName": "FPT Camera Play 4:3", "Title": { "Title1": "Combo", "Title2": "Khác", "Title3": null }, "Services": [ { "ServiceId": 3, "SubServiceTypeId": 11, "SubServiceId": 31129, "SubServiceName": "3D", "MonthUsed": 6, "PrePaid": 6, "Price": 100000, "PriceService": 100000, "ExtraFee": 0 }, { "ServiceId": 3, "SubServiceTypeId": 13, "SubServiceId": 131, "SubServiceName": "TK theo thiết bị", "MonthUsed": 0, "PrePaid": 0, "Price": 0, "PriceService": 0, "ExtraFee": 165000 } ], "Products": [ { "ServiceId": 3, "SubServiceTypeId": 10, "SubServiceId": 32406, "Qty": 3, "SubServiceName": "FPT Camera Play 4", "DeployTypeId": 0, "DeployTypeName": "Không triển khai", "Price": 333333 } ] }, { "PackageCategory": "FPT Camera Only", "PackageName": "Combo Camera", "PackageId": 21378, "PackageGroupId": 1, "PackageGroupType": 2, "PackageGroupTypeName": "Combo khác", "PackageIndex": 6, "Total": 1794999, "ExtraFee": 495000, "ProductFee": 999999, "PriceService": 300000, "EstimatedPricePerMonth": 216666, "ServiceListName": "FPT Camera Only", "SubServiceListName": "3D/6T, TK theo thiết bị/0T", "ProductListName": "FPT Camera IQ 4S:3", "Title": { "Title1": "Combo", "Title2": "Khác", "Title3": null }, "Services": [ { "ServiceId": 3, "SubServiceTypeId": 11, "SubServiceId": 31129, "SubServiceName": "3D", "MonthUsed": 6, "PrePaid": 6, "Price": 100000, "PriceService": 100000, "ExtraFee": 0 }, { "ServiceId": 3, "SubServiceTypeId": 13, "SubServiceId": 131, "SubServiceName": "TK theo thiết bị", "MonthUsed": 0, "PrePaid": 0, "Price": 0, "PriceService": 0, "ExtraFee": 165000 } ], "Products": [ { "ServiceId": 3, "SubServiceTypeId": 10, "SubServiceId": 32416, "Qty": 3, "SubServiceName": "FPT Camera IQ 4S", "DeployTypeId": 0, "DeployTypeName": "Không triển khai", "Price": 333333 } ] } ], "Tag": { "SubServiceNameTags": [ "3D", "TK theo thiết bị" ], "MonthUsedTags": [ 0, 6 ], "TotalTags": [ 805000, 1430000, 1794999 ] } } };
+        const initialLogData = JSON.stringify(clean_data_object, null, 2);
+        
+        function copyToClipboard(elementId, buttonElement) {
+            const textElement = document.getElementById(elementId);
+            const textToCopy = textElement.textContent;
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = textToCopy;
+            tempTextArea.style.position = 'fixed'; tempTextArea.style.top = 0; tempTextArea.style.left = 0; tempTextArea.style.opacity = 0;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            
+            let success = false;
+            try { success = document.execCommand('copy'); } catch (err) { console.error('Không thể sử dụng document.execCommand("copy")', err); }
+            document.body.removeChild(tempTextArea);
+
+            if (success) {
+                const originalText = 'Sao chép';
+                buttonElement.textContent = 'Đã sao chép!';
+                buttonElement.classList.remove('bg-indigo-100', 'text-indigo-600', 'hover:bg-indigo-200');
+                buttonElement.classList.add('bg-green-500', 'text-white');
+                
+                setTimeout(() => {
+                    buttonElement.textContent = originalText;
+                    buttonElement.classList.add('bg-indigo-100', 'text-indigo-600', 'hover:bg-indigo-200');
+                    buttonElement.classList.remove('bg-green-500', 'text-white');
+                }, 2000);
+            } else {
+                buttonElement.textContent = 'Lỗi sao chép!';
+            }
+        }
+
+        function getPrimaryJsonObject(rawInput) {
+            try {
+                let primaryObj = JSON.parse(rawInput);
+                if (primaryObj && typeof primaryObj === 'object' && typeof primaryObj.data === 'string') {
+                    try { return JSON.parse(primaryObj.data); } catch (e) { }
+                }
+                return primaryObj;
+            } catch (error) {
+                console.error('Lỗi khi parse JSON đầu vào:', error);
+                return null;
+            }
+        }
+
+        function deepParseValue(value) {
+            let displayValue = value;
+            let parseAttempts = 0;
+            const MAX_PARSE_LEVELS = 5;
+
+            while (typeof displayValue === 'string' && parseAttempts < MAX_PARSE_LEVELS) { 
+                try {
+                    const parsedNested = JSON.parse(displayValue);
+                    if (parsedNested !== null && (typeof parsedNested === 'object' || Array.isArray(parsedNested))) {
+                        displayValue = parsedNested;
+                        parseAttempts++;
+                    } else { break; }
+                } catch (e) { break; }
+            }
+            return displayValue;
+        }
+        
+        function getTypeHint(value) {
+            const finalValue = deepParseValue(value);
+            if (typeof finalValue === 'object' && finalValue !== null) {
+                if (Array.isArray(finalValue)) { return `[📦 Array: ${finalValue.length}]`; } 
+                else { return `[📁 Object]`; }
+            } else if (typeof finalValue === 'number') { return `[# Number]`; } 
+            else if (typeof finalValue === 'boolean') { return `[T/F Boolean]`; } 
+            else if (finalValue === null) { return `[ø Null]`; } 
+            else if (typeof finalValue === 'string') { return `[📄 String: ${finalValue.length}]`; }
+            return '';
+        }
+
+        function toggleNode(e) {
+            const icon = e.currentTarget;
+            const children = icon.closest('.tree-node-label').nextElementSibling;
+            
+            if (children && children.classList.contains('tree-children')) {
+                const isExpanded = children.style.display !== 'none';
+                children.style.display = isExpanded ? 'none' : 'block';
+                icon.textContent = isExpanded ? '▶' : '▼';
+            }
+        }
+        
+        function showNodeValue(e) {
+            document.querySelectorAll('.tree-node-label').forEach(label => label.classList.remove('active'));
+
+            const label = e.currentTarget.closest('.tree-node-label');
+            const path = label.dataset.path;
+            
+            label.classList.add('active');
+            
+            let currentValue = window.rootObject;
+            try {
+                if (path !== '') {
+                    const pathParts = path.split('.');
+                    for (const part of pathParts) {
+                        if (Array.isArray(currentValue) && !isNaN(parseInt(part))) {
+                            currentValue = currentValue[parseInt(part)];
+                        } else if (currentValue && typeof currentValue === 'object') {
+                            currentValue = currentValue[part];
+                        } else {
+                            break;
+                        }
+                    }
+                } else {
+                    currentValue = window.rootObject;
+                }
+            } catch (error) {
+                currentValue = "Lỗi khi truy cập dữ liệu theo đường dẫn.";
+            }
+
+            const finalValue = deepParseValue(currentValue);
+            const outputFieldValueElement = document.getElementById('outputFieldValue');
+
+            try {
+                const formattedValue = JSON.stringify(finalValue, null, 2);
+                outputFieldValueElement.textContent = formattedValue;
+            } catch (error) {
+                outputFieldValueElement.textContent = `Lỗi hiển thị giá trị: Trường này chứa dữ liệu không thể chuyển đổi thành JSON string.`;
+            }
+        }
+
+        function buildTreeHTML(obj, currentKey, currentPath, isRoot = false) {
+            const value = obj;
+            const isContainer = typeof value === 'object' && value !== null;
+            const isArray = Array.isArray(value);
+
+            let html = '';
+            
+            let path = currentPath;
+            if (!isRoot) {
+                path = currentPath ? `${currentPath}.${currentKey}` : currentKey;
+            } else {
+                path = '';
+            }
+            
+            let labelContent = `<div class="tree-node-label" data-path="${path}">`;
+            const hasChildren = isContainer && (Object.keys(value).length > 0 || (isArray && value.length > 0));
+
+            if (hasChildren) {
+                labelContent += `<span class="tree-icon" onclick="window.toggleNode(event)">▶</span>`;
+            } else {
+                labelContent += `<span class="tree-icon" style="color:transparent;">•</span>`;
+            }
+
+            let keySpan = `<span onclick="window.showNodeValue(event)" class="font-mono text-gray-800" data-path="${path}">`;
+            
+            if (isRoot) {
+                keySpan += `Root`;
+            } else if (isArray) {
+                keySpan += `<span class="key-name text-purple-700 font-normal"> [${currentKey}] </span>`;
+            } else {
+                keySpan += `<span class="key-name text-indigo-800">${currentKey}:</span>`;
+            }
+            keySpan += `</span>`;
+
+            labelContent += keySpan;
+            labelContent += `<span class="type-hint">${getTypeHint(value)}</span>`;
+            labelContent += `</div>`;
+
+            if (hasChildren) {
+                let childrenHTML = `<div class="tree-children" style="display:none;">`;
+                
+                if (isArray) {
+                    value.forEach((item, index) => {
+                        childrenHTML += buildTreeHTML(item, String(index), path);
+                    });
+                } else {
+                    Object.keys(value).forEach(key => {
+                        childrenHTML += buildTreeHTML(value[key], key, path);
+                    });
+                }
+                childrenHTML += `</div>`;
+                
+                html = `${labelContent}${childrenHTML}`;
+            } else {
+                html = labelContent;
+            }
+            
+            return html;
+        }
+
+        function renderLoadingContent(height = '500px') {
+            return `
+                <div style="min-height: ${height};" class="flex flex-col items-center justify-center p-10 bg-white rounded-xl">
+                    <div class="loader mb-4"></div>
+                    <p class="text-xl text-indigo-600 font-semibold">Đang tải công cụ, vui lòng chờ...</p>
+                </div>
+            `;
+        }
+
+        function processUserInput() {
+            // Get necessary elements inside the rendered content
+            const processButton = document.getElementById('processButton');
+            const statusMessageElement = document.getElementById('statusMessage');
+            const resultStatusBox = document.getElementById('resultStatus');
+            const outputPrimaryObjectElement = document.getElementById('outputPrimaryObject');
+            const jsonTreeViewElement = document.getElementById('jsonTreeView');
+            const inputElement = document.getElementById('jsonInput');
+            const copyPrimaryObjectButton = document.getElementById('copyPrimaryObjectButton');
+            const copyFieldValueButton = document.getElementById('copyFieldValueButton');
+
+            processButton.disabled = true;
+            processButton.innerHTML = `<span class="spinner"></span> Đang xử lý...`;
+            
+            const rawInput = inputElement.value.trim();
+            
+            window.rootObject = null;
+            jsonTreeViewElement.innerHTML = 'Đang chờ dữ liệu...';
+
+            outputPrimaryObjectElement.textContent = 'Đang tìm và parse đối tượng JSON chính...';
+            statusMessageElement.textContent = 'Đang tiến hành phân tích...';
+            resultStatusBox.className = "bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded-lg shadow-inner";
+
+
+            setTimeout(() => {
+                const primaryObject = getPrimaryJsonObject(rawInput);
+                
+                if (primaryObject) {
+                    window.rootObject = primaryObject;
+                    
+                    outputPrimaryObjectElement.textContent = JSON.stringify(primaryObject, null, 2);
+                    
+                    const type = Array.isArray(primaryObject) ? 'Array' : 'Object';
+                    statusMessageElement.textContent = `Thành công! Đã tìm thấy Đối Tượng JSON Chính (Cấp độ: ${type}).`;
+                    resultStatusBox.className = "bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded-lg shadow-inner";
+                    
+                    // Bắt đầu render Tree View từ Root
+                    jsonTreeViewElement.innerHTML = buildTreeHTML(primaryObject, 'Root', '', true);
+                    
+                    // Attach copy listeners to the newly rendered buttons
+                    copyPrimaryObjectButton.onclick = () => copyToClipboard('outputPrimaryObject', copyPrimaryObjectButton);
+                    copyFieldValueButton.onclick = () => copyToClipboard('outputFieldValue', copyFieldValueButton);
+
+                } else {
+                    outputPrimaryObjectElement.textContent = 'LỖI: Không thể parse chuỗi đầu vào thành bất kỳ đối tượng JSON hợp lệ nào.';
+                    statusMessageElement.textContent = 'LỖI: Dữ liệu JSON không hợp lệ. Vui lòng kiểm tra cú pháp.';
+                    resultStatusBox.className = "bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-lg shadow-inner";
+                    jsonTreeViewElement.textContent = 'Không có dữ liệu để hiển thị.';
+                }
+                
+                processButton.disabled = false;
+                processButton.innerHTML = 'Phân tích JSON';
+            }, 0);
+        }
+        
+        // --- PAGE RENDERING LOGIC ---
+
+        function renderTool(pageId) {
+            // 1. Show loading state immediately
+            appContainer.innerHTML = renderLoadingContent('700px'); // Show loader immediately
+
+            // 2. Update active menu item immediately
+            document.querySelectorAll('.sidebar-menu-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.dataset.page === pageId) {
+                    item.classList.add('active');
+                }
+            });
+
+            // 3. Delay content rendering to show the loader visually
+            setTimeout(() => {
+                let contentHTML = '';
+                if (pageId === 'json-explorer') {
+                    contentHTML = renderJsonExplorer();
+                } else if (pageId === 'json-converter') {
+                    contentHTML = `
+                        <h1 class="text-3xl font-bold mb-6 header border-b pb-3">
+                            Tool 2: JSON Converter (Đang phát triển)
+                        </h1>
+                        <div class="p-6 bg-gray-50 border border-gray-200 rounded-xl text-gray-700">
+                             <p class="mb-4">Chức năng chuyển đổi JSON sang các định dạng khác (ví dụ: CSV, YAML, XML) sẽ sớm được tích hợp tại đây. Giao diện này đã sẵn sàng để mở rộng.</p>
+                             <div class="flex items-center text-indigo-600 font-medium">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                                  <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                                </svg>
+                                Coming Soon!
+                              </div>
+                        </div>
+                    `;
+                }
+                
+                appContainer.innerHTML = contentHTML;
+
+                // 4. Initialize the tool after rendering
+                if (pageId === 'json-explorer') {
+                    const inputElement = document.getElementById('jsonInput');
+                    inputElement.value = initialLogData;
+                    document.getElementById('processButton').addEventListener('click', processUserInput);
+                    
+                    // Run initial analysis for JSON Explorer
+                    processUserInput();
+                }
+            }, 400); // 400ms delay for visual feedback
+        }
+
+        // Template for JSON Explorer UI
+        function renderJsonExplorer() {
+            return `
+                <h1 class="text-3xl font-bold mb-6 header border-b pb-3">
+                    Công Cụ Khám Phá JSON Chuyên Nghiệp (Tree View)
+                </h1>
+                <p class="text-gray-600 mb-6">
+                    Giao diện cây tương tác: Nhấp vào **biểu tượng** (<code>▶</code>/<code>▼</code>) để mở rộng/thu gọn cấu trúc. Nhấp vào **tên trường** để xem giá trị JSON chi tiết và sao chép ở Mục 4.
+                </p>
+
+                <!-- 1. Input Data Section -->
+                <div class="mb-8">
+                    <h2 class="text-xl font-semibold mb-3 text-gray-800">1. Nhập Log JSON Gốc</h2>
+                    <textarea id="jsonInput" rows="10" class="w-full p-3 border border-gray-300 rounded-lg text-sm font-mono focus:ring-indigo-500 focus:border-indigo-500 shadow-inner"></textarea>
+                    <button id="processButton" class="mt-3 px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg shadow-lg hover:bg-indigo-700 transition duration-150 flex items-center justify-center transform hover:scale-105">
+                        Phân tích JSON
+                    </button>
+                </div>
+
+                <!-- 2. Analyzed Object Section -->
+                <div class="mb-8 border-t pt-6 border-gray-200">
+                    <h2 class="text-xl font-semibold mb-3 text-gray-800 flex justify-between items-center">
+                        <span>2. Đối Tượng JSON Chính Đã Phân Tích</span>
+                        <button id="copyPrimaryObjectButton" class="copy-button text-xs text-indigo-600 bg-indigo-100 px-3 py-1 rounded-full font-medium hover:bg-indigo-200 transition shadow-md">Sao chép</button>
+                    </h2>
+                    <div class="bg-green-50 border-l-4 border-green-400 text-green-700 p-4 rounded-lg shadow-inner" role="alert" id="resultStatus">
+                        <p class="font-bold">Trạng thái:</p>
+                        <p id="statusMessage">Đang chờ nhập liệu...</p>
+                    </div>
+                    <pre id="outputPrimaryObject" class="bg-gray-800 json-value text-white p-4 rounded-lg text-sm mt-3 overflow-x-auto h-96">{"Code": 200, "Message": {"Message": "Thành công", ...}}</pre>
+                </div>
+
+                <!-- 3. Extracted Fields Section (Tree View) -->
+                <div class="mb-8 border-t pt-6 border-gray-200">
+                    <h2 class="text-xl font-semibold mb-3 text-gray-800">3. Khám Phá Cấu Trúc JSON (Tree View)</h2>
+                    <div id="jsonTreeView" class="tree-container rounded-lg border overflow-y-auto h-96 p-3 shadow-inner">Đang chờ dữ liệu...</div>
+                </div>
+
+                <!-- 4. Field Value Section -->
+                <div class="mb-6 border-t pt-6 border-gray-200">
+                    <h2 class="text-xl font-semibold mb-3 text-gray-800 flex justify-between items-center">
+                        <span>4. Giá Trị Trường Được Chọn (JSON Format)</span>
+                        <button id="copyFieldValueButton" class="copy-button text-xs text-indigo-600 bg-indigo-100 px-3 py-1 rounded-full font-medium hover:bg-indigo-200 transition shadow-md">Sao chép</button>
+                    </h2>
+                    <pre id="outputFieldValue" class="json-value text-blue-900 p-4 rounded-lg text-sm mt-3 overflow-x-auto h-64 border json-value bg-blue-100 text-gray-900 shadow-md">Nhấp vào một trường trong cấu trúc cây để xem giá trị chi tiết.</pre>
+                </div>
+            `;
+        }
+
+        function init() {
+            // Gán hàm global cho Tree View (cần thiết vì chúng được gọi từ HTML nội tuyến)
+            window.toggleNode = toggleNode;
+            window.showNodeValue = showNodeValue;
+            
+            // Xử lý sự kiện click menu
+            document.querySelectorAll('.sidebar-menu-item').forEach(item => {
+                item.addEventListener('click', (e) => {
+                    const pageId = e.currentTarget.dataset.page;
+                    if (pageId) {
+                         renderTool(pageId);
+                    }
+                });
+            });
+
+            // Render trang mặc định khi tải
+            renderTool(currentPage);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
